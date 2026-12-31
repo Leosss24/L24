@@ -1,0 +1,82 @@
+name: Leos para iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compilar.yml'
+      - 'app.json'
+      - 'App.tsx'
+      - 'index.ts'
+      - 'metro.config.js'
+      - 'package*.json'
+      - 'src/**'
+      - 'assets/**'
+      - 'tsconfig.json'
+      - 'tests/model.test.mts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leos-ios
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    if: github.repository == 'Leosss24/L24' && github.event.repository.visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      COCOAPODS_DISABLE_STATS: "true"
+    steps:
+      - name: Descargar el código de Leos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verificar el proyecto
+        run: |
+          node --version
+          xcodebuild -version
+          npm ci --no-fund --no-audit
+          npm run typecheck
+          npm test
+
+      - name: Generar el proyecto de Xcode
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+
+      - name: Compilar para el iPhone con el contenido integrado
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspaces=(ios/*.xcworkspace)
+          [[ ${#workspaces[@]} == 1 && -d "${workspaces[0]}" ]]
+          scheme="$(basename "${workspaces[0]}" .xcworkspace)"
+          build="$RUNNER_TEMP/LeosBuild"
+          xcodebuild -quiet -workspace "${workspaces[0]}" -scheme "$scheme" \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$build" CODE_SIGNING_ALLOWED=NO build
+          apps=("$build"/Build/Products/Release-iphoneos/*.app)
+          [[ ${#apps[@]} == 1 && -s "${apps[0]}/main.jsbundle" ]]
+          app="${apps[0]}"
+          binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          xcrun lipo -verify_arch arm64 "$app/$binary"
+          mkdir "$RUNNER_TEMP/Payload"
+          ditto "$app" "$RUNNER_TEMP/Payload/$(basename "$app")"
+          cd "$RUNNER_TEMP"
+          ditto -c -k --norsrc --keepParent Payload Leos.ipa
+          unzip -tq Leos.ipa
+
+      - name: Guardar Leos.ipa para la firma local en Windows
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/Leos.ipa
+          archive: false
+          retention-days: 1
+          if-no-files-found: error

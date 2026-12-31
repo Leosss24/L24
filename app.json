@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Leos",
+    "slug": "leos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.leos.personal.b7c9f296a13d",
+      "supportsTablet": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "expo-font"
+    ]
+  }
+}
