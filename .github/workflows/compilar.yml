@@ -66,7 +66,7 @@ jobs:
           [[ ${#apps[@]} == 1 && -s "${apps[0]}/main.jsbundle" ]]
           app="${apps[0]}"
           binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-          xcrun lipo -verify_arch arm64 "$app/$binary"
+          xcrun lipo "$app/$binary" -verify_arch arm64
           mkdir "$RUNNER_TEMP/Payload"
           ditto "$app" "$RUNNER_TEMP/Payload/$(basename "$app")"
           cd "$RUNNER_TEMP"
